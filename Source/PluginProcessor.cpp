@@ -67,12 +67,12 @@ void DistanceAudioProcessor::updateCoefficients (float d)
     const float airCutoffHz = 20000.0f - 12000.0f * ad * ad;
     auto airCo = juce::dsp::IIR::Coefficients<float>::makeLowPass (sr, (double) airCutoffHz, 0.7f);
 
-    for (auto& c : chains)
+      for (auto& c : chains)
     {
-        c.low.setCoefficients  (lowCo);
-        c.peak.setCoefficients (peakCo);
-        c.high.setCoefficients (highCo);
-        c.air.setCoefficients  (airCo);
+        *c.low.coefficients  = *lowCo;
+        *c.peak.coefficients = *peakCo;
+        *c.high.coefficients = *highCo;
+        *c.air.coefficients  = *airCo;
     }
 }
 
