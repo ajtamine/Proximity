@@ -17,10 +17,10 @@ DistanceAudioProcessor::createParameterLayout()
     // -1 = отдалились, 0 = как записано, +1 = вплотную.
     // Мёртвая зона вокруг нуля: пока нормализованное значение
     // в пределах 0.03 от центра, оно защёлкивается в 0.
-    juce::NormalisableRange<float> range (-1.0f, 1.0f,
-        [] (float norm) { return norm * 2.0f - 1.0f; },
-        [] (float d)    { return (d + 1.0f) / 2.0f; },
-        [] (float norm) { return std::abs (norm - 0.5f) < 0.03f ? 0.5f : norm; });
+      juce::NormalisableRange<float> range (-1.0f, 1.0f,
+        [] (float start, float end, float norm) { return juce::jmap (norm, start, end); },
+        [] (float start, float end, float dist) { return (dist - start) / (end - start); },
+        [] (float start, float end, float norm) { return std::abs (norm - 0.5f) < 0.03f ? 0.5f : norm; });
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "distance", 1 },
