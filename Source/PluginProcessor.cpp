@@ -35,12 +35,13 @@ void DistanceAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     currentSampleRate = sampleRate;
 
     juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) samplesPerBlock, 1 };
+    
     for (auto& c : chains)
     {
-        c.low.prepare  (spec);
-        c.peak.prepare (spec);
-        c.high.prepare (spec);
-        c.air.prepare  (spec);
+        *c.low.coefficients  = *lowCo;
+        *c.peak.coefficients = *peakCo;
+        *c.high.coefficients = *highCo;
+        *c.air.coefficients  = *airCo;
     }
 
     distance.reset (sampleRate, 0.05); // сглаживание 50 мс
