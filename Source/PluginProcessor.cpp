@@ -34,25 +34,24 @@ void DistanceAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
 {
     currentSampleRate = sampleRate;
 
-    juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) samplesPerBlock, 1 };
-    
+    juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) samplesPerBlock,
+                                  (juce::uint32) getTotalNumInputChannels() };
+
     for (auto& c : chains)
     {
-        *c.low.coefficients  = *lowCo;
-        *c.peak.coefficients = *peakCo;
-        *c.high.coefficients = *highCo;
-        *c.air.coefficients  = *airCo;
+        c.low.prepare (spec);
+        c.peak.prepare (spec);
+        c.high.prepare (spec);
+        c.air.prepare (spec);
     }
 
     distance.reset (sampleRate, 0.05); // сглаживание 50 мс
-    updateCoefficients (distance.getCurrentValue());
+    updateCoefficients (0.0f);
 }
 
-
-void DistanceAudioProcessor::updateCoefficients()
+void DistanceAudioProcessor::updateCoefficients (float dist)
 {
-    const float sr = (float) getSampleRate();
-    const float dist = apvts.getRawParameterValue ("distance")->load();
+    const float sr = (float) currentSampleRate;
 
     const float closeness = juce::jlimit (0.0f, 1.0f,  dist);   // 0..1, «вплотную»
     const float farness   = juce::jlimit (0.0f, 1.0f, -dist);   // 0..1, «отъехал»
@@ -94,14 +93,13 @@ void DistanceAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         auto* ptr = buffer.getWritePointer (ch);
         for (int i = 0; i < numSamples; ++i)
         {
-            const float d = distance.getNextValue();
-
             float sample = chains[ch].low.processSample (ptr[i]);
             sample = chains[ch].peak.processSample (sample);
             sample = chains[ch].high.processSample (sample);
             sample = chains[ch].air.processSample (sample);
 
             // Громкость: ±6 дБ, симметрично
+            const float d = distance.getNextValue();
             const float directG = juce::Decibels::decibelsToGain (6.0f * d);
 
             ptr[i] = sample * directG;
