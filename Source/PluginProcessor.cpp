@@ -48,26 +48,27 @@ void DistanceAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     updateCoefficients (distance.getCurrentValue());
 }
 
-void DistanceAudioProcessor::updateCoefficients (float d)
+
+void DistanceAudioProcessor::updateCoefficients()
 {
-    const double sr = currentSampleRate;
-    const float ad = std::abs (d); // 0..1 — насколько сдвинулись от нейтрали
+    const float sr = (float) getSampleRate();
+    const float dist = apvts.getRawParameterValue ("distance")->load();
 
-    // Симметричные кривые: знак d — направление, |d| — сила эффекта.
-    const float lowGainDb  =  8.0f * d;   // ±8 дБ на 150 Гц (proximity effect)
-    const float midGainDb  = -2.5f * d;   // ∓2,5 дБ на 2,2 кГц
-    const float highGainDb = 10.0f * d;   // ±10 дБ на 6 кГц
+    const float closeness = juce::jlimit (0.0f, 1.0f,  dist);   // 0..1, «вплотную»
+    const float farness   = juce::jlimit (0.0f, 1.0f, -dist);   // 0..1, «отъехал»
 
-    auto lowCo  = juce::dsp::IIR::Coefficients<float>::makeLowShelf  (sr,  150.0, 0.8f, juce::Decibels::decibelsToGain (lowGainDb));
-    auto peakCo = juce::dsp::IIR::Coefficients<float>::makePeakFilter (sr, 2200.0, 0.9f, juce::Decibels::decibelsToGain (midGainDb));
-    auto highCo = juce::dsp::IIR::Coefficients<float>::makeHighShelf (sr, 6000.0, 0.8f, juce::Decibels::decibelsToGain (highGainDb));
+    // Приросты в дБ: вправо — эффект близости, влево — отдаление
+    const float lowGainDb  =   8.0f * closeness - 4.0f * farness;
+    const float midGainDb  =  -2.5f * closeness + 2.5f * farness;
+    const float highGainDb =  10.0f * closeness - 3.0f * farness;
+    const float airGainDb  =   6.0f * closeness - 2.0f * farness;
 
-    // Поглощение воздуха: срез lowpass опускается по квадратичной кривой,
-    // в обе стороны от нейтрали (симметрично).
-    const float airCutoffHz = 20000.0f - 12000.0f * ad * ad;
-    auto airCo = juce::dsp::IIR::Coefficients<float>::makeLowPass (sr, (double) airCutoffHz, 0.7f);
+    auto lowCo  = juce::dsp::IIR::Coefficients<float>::makeLowShelf   (sr,   150.0f, 0.707f, juce::Decibels::decibelsToGain (lowGainDb));
+    auto peakCo = juce::dsp::IIR::Coefficients<float>::makePeakFilter (sr,  2200.0f, 0.900f, juce::Decibels::decibelsToGain (midGainDb));
+    auto highCo = juce::dsp::IIR::Coefficients<float>::makeHighShelf  (sr,  6000.0f, 0.707f, juce::Decibels::decibelsToGain (highGainDb));
+    auto airCo  = juce::dsp::IIR::Coefficients<float>::makeHighShelf  (sr, 10000.0f, 0.707f, juce::Decibels::decibelsToGain (airGainDb));
 
-      for (auto& c : chains)
+    for (auto& c : chains)
     {
         *c.low.coefficients  = *lowCo;
         *c.peak.coefficients = *peakCo;
